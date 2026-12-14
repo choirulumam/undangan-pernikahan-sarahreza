@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generator Link Tamu — Sarah & Reza</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, sans-serif;
+      background: #F4EFEA;
+      color: #1E1612;
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .box {
+      max-width: 720px;
+      margin: 0 auto;
+      background: #FFFFFF;
+      border: 1px solid #D5C4B5;
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 10px 25px rgba(30, 22, 18, 0.08);
+    }
+    h1 { font-size: 1.35rem; margin-bottom: 6px; }
+    p.sub { font-size: 0.86rem; color: #5A493E; margin-bottom: 16px; }
+    label { display: block; font-size: 0.84rem; font-weight: bold; margin-bottom: 6px; }
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #C7B3A3;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+    }
+    .row-btn { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-primary { background: #1E1612; color: #FFFFFF; }
+    .btn-copy { background: #8C6239; color: #FFFFFF; padding: 7px 12px; font-size: 0.8rem; }
+    .guest-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid #EADFD3;
+      border-radius: 12px;
+      margin-bottom: 10px;
+      background: #FFFDF9;
+    }
+    .guest-name { font-weight: bold; font-size: 0.92rem; }
+    .guest-link {
+      font-size: 0.78rem;
+      color: #5A493E;
+      word-break: break-all;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Generator Link Tamu Undangan</h1>
+    <p class="sub">Ambil daftar nama dari CSV Excel/Google Sheets lalu salin tautan unik per tamu.</p>
+
+    <label for="base-url">Link Utama Undangan (tanpa tanda tanya ?)</label>
+    <input type="text" id="base-url" placeholder="https://undangan-sarah-reza.pages.dev/" />
+
+    <label for="csv-url">Link CSV Excel / Google Sheets (opsional jika sudah diisi di kode)</label>
+    <input type="text" id="csv-url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" />
+
+    <div class="row-btn">
+      <button type="button" class="btn-primary" onclick="muatDaftarTamu()">Muat Daftar Tamu</button>
+    </div>
+
+    <div id="daftar-hasil"></div>
+  </div>
+
+  <script>
+    const DEFAULT_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTrfu6WHJ-6qPtcSrCThnFgB5VooWtOuKGYUAjdxHdE4iwVkwd5exNm3198TM0aJvTWdtqqk1WyldJM/pub?gid=1019827110&single=true&output=csv"; // Tempel link CSV Daftar Tamu dari Publish to web
+
+    const baseUrlInput = document.getElementById('base-url');
+    const csvUrlInput = document.getElementById('csv-url');
+
+    const lokasiSaatIni = window.location.href.replace(/generator-link\.html.*$/i, 'index.html');
+    baseUrlInput.value = lokasiSaatIni.startsWith('http') ? lokasiSaatIni.replace(/index\.html$/i, '') : 'https://domainkamu.pages.dev/';
+    csvUrlInput.value = DEFAULT_CSV_URL;
+
+    function parseCSVLine(line) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    }
+
+    function salinTeks(teks) {
+      navigator.clipboard.writeText(teks).then(() => {
+        alert("Link berhasil disalin:\n" + teks);
+      });
+    }
+
+    async function muatDaftarTamu() {
+      const hasilEl = document.getElementById('daftar-hasil');
+      const baseUrl = baseUrlInput.value.trim();
+      const csvUrl = csvUrlInput.value.trim();
+
+      if (!csvUrl) {
+        hasilEl.innerHTML = '<p class="sub">Masukkan link CSV Excel/Google Sheets terlebih dahulu.</p>';
+        return;
+      }
+
+      hasilEl.innerHTML = '<p class="sub">Memuat daftar nama tamu...</p>';
+
+      try {
+        const res = await fetch(csvUrl);
+        const csvText = await res.text();
+        const lines = csvText.split(/\r?\n/).filter(l => l.trim() !== '');
+
+        let html = '';
+        for (let i = 1; i < lines.length; i++) {
+          const cols = parseCSVLine(lines[i]);
+          const idTamu = (cols[0] || '').replace(/^"|"$/g, '').trim();
+          const namaTamu = (cols[1] || '').replace(/^"|"$/g, '').trim();
+          if (!idTamu || !namaTamu) continue;
+
+          const pemisah = baseUrl.includes('?') ? '&' : '?';
+          const linkUndangan = `${baseUrl}${pemisah}id=${encodeURIComponent(idTamu)}`;
+
+          html += `
+            <div class="guest-item">
+              <div>
+                <div class="guest-name">${namaTamu}</div>
+                <div class="guest-link">${linkUndangan}</div>
+              </div>
+              <button type="button" class="btn-copy" onclick="salinTeks('${linkUndangan.replace(/'/g, "\\'")}')">Salin</button>
+            </div>
+          `;
+        }
+
+        hasilEl.innerHTML = html || '<p class="sub">Data tamu tidak ditemukan di file CSV.</p>';
+      } catch (err) {
+        hasilEl.innerHTML = '<p class="sub">Gagal memuat CSV. Pastikan link CSV sudah dipublikasikan ke web.</p>';
+      }
+    }
+
+    if (DEFAULT_CSV_URL) {
+      muatDaftarTamu();
+    }
+  </script>
+</body>
+</html>
